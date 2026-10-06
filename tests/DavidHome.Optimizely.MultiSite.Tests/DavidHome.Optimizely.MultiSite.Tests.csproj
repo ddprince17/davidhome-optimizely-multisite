@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup><TargetFrameworks>net8.0;net10.0</TargetFrameworks></PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="../../src/DavidHome.Optimizely.MultiSite.Ui.CMS12/DavidHome.Optimizely.MultiSite.Ui.CMS12.csproj" Condition="'$(TargetFramework)' == 'net8.0'" />
+        <ProjectReference Include="../../src/DavidHome.Optimizely.MultiSite.Ui.CMS13/DavidHome.Optimizely.MultiSite.Ui.CMS13.csproj" Condition="'$(TargetFramework)' == 'net10.0'" />
+    </ItemGroup>
+</Project>

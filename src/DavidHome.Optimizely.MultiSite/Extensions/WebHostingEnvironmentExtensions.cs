@@ -1,4 +1,4 @@
-﻿using DavidHome.Optimizely.MultiSite;
+using DavidHome.Optimizely.MultiSite;
 using Microsoft.Extensions.FileProviders;
 // ReSharper disable CheckNamespace
 
@@ -6,7 +6,7 @@ namespace Microsoft.AspNetCore.Hosting;
 
 public static class WebHostingEnvironmentExtensions
 {
-    public static IWebHostEnvironment AddDavidHomeMultiSiteFileProvider(this IWebHostEnvironment webHostEnvironment)
+    public static IWebHostEnvironment AddDavidHomeMultiSiteFileProvider(this IWebHostEnvironment webHostEnvironment, IMultiSiteCmsService cms)
     {
         var webRootFileProvider = webHostEnvironment.WebRootFileProvider;
 
@@ -17,13 +17,13 @@ public static class WebHostingEnvironmentExtensions
 
             if (physicalFileProvider != null)
             {
-                webHostEnvironment.WebRootFileProvider = new CompositeFileProvider(compositeFileProvider.FileProviders.Prepend(new MultiSiteAssetsFileProvider(physicalFileProvider)));
+                webHostEnvironment.WebRootFileProvider = new CompositeFileProvider(compositeFileProvider.FileProviders.Prepend(new MultiSiteAssetsFileProvider(physicalFileProvider, cms)));
 
                 return webHostEnvironment;
             }
         }
 
-        webHostEnvironment.WebRootFileProvider = new CompositeFileProvider(new MultiSiteAssetsFileProvider(webRootFileProvider), webRootFileProvider);
+        webHostEnvironment.WebRootFileProvider = new CompositeFileProvider(new MultiSiteAssetsFileProvider(webRootFileProvider, cms), webRootFileProvider);
 
         return webHostEnvironment;
     }
