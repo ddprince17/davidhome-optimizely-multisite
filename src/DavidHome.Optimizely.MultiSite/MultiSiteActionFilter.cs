@@ -11,10 +11,18 @@ public sealed class MultiSiteViewRegistration
 
     public void Register(HttpContext context, IMultiSiteCmsService cms)
     {
-        if (context.Request.RouteValues[MultiSiteMatcher.SiteNameRouteKey] is not string site || string.IsNullOrEmpty(site)) return;
+        if (context.Request.RouteValues[MultiSiteMatcher.SiteNameRouteKey] is not string site || string.IsNullOrEmpty(site))
+        {
+            return;
+        }
+
         lock (_gate)
         {
-            if (_sites.Contains(site)) return;
+            if (_sites.Contains(site))
+            {
+                return;
+            }
+
             cms.RegisterViews(context);
             _sites.Add(site);
         }

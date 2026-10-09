@@ -14,8 +14,16 @@ public class MultiSiteMatcher(IMultiSiteCmsService cms) : MatcherPolicy, IEndpoi
     public Task ApplyAsync(HttpContext httpContext, CandidateSet candidates)
     {
         var data = cms.GetRouteData(httpContext);
-        if (!string.IsNullOrEmpty(data.SiteName)) httpContext.Request.RouteValues[SiteNameRouteKey] = data.SiteName;
-        if (!string.IsNullOrEmpty(data.ContentTypeName)) httpContext.Request.RouteValues[PageTypeNameRouteKey] = data.ContentTypeName;
+        if (!string.IsNullOrEmpty(data.SiteName))
+        {
+            httpContext.Request.RouteValues[SiteNameRouteKey] = data.SiteName;
+        }
+
+        if (!string.IsNullOrEmpty(data.ContentTypeName))
+        {
+            httpContext.Request.RouteValues[PageTypeNameRouteKey] = data.ContentTypeName;
+        }
+
         return Task.CompletedTask;
     }
 }

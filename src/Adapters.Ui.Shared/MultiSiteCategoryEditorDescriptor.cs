@@ -1,4 +1,3 @@
-using DavidHome.Optimizely.MultiSite;
 using EPiServer.Core;
 using EPiServer.DataAbstraction;
 using EPiServer.Shell.ObjectEditing;

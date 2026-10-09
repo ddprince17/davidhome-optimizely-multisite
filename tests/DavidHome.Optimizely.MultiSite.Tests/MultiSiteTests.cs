@@ -81,7 +81,11 @@ public class MultiSiteTests
         var called = false;
         await new MultiSiteActionFilter(cms, new MultiSiteViewRegistration()).OnActionExecutionAsync(
             new ActionExecutingContext(action, [], new Dictionary<string, object?>(), new object()),
-            () => { called = true; return Task.FromResult(new ActionExecutedContext(action, [], new object())); });
+            () =>
+            {
+                called = true;
+                return Task.FromResult(new ActionExecutedContext(action, [], new object()));
+            });
         Assert.IsTrue(called);
     }
 
@@ -113,7 +117,10 @@ public class MultiSiteTests
     public void CoreAndUiPolicyHaveNoEpiServerAssemblyReferences()
     {
         foreach (var assembly in new[] { typeof(MultiSiteMatcher).Assembly, typeof(MultiSiteCategorySelection).Assembly })
+        {
             Assert.IsFalse(assembly.GetReferencedAssemblies().Any(reference => reference.Name!.StartsWith("EPiServer", StringComparison.Ordinal)));
+        }
+
         Assert.AreEqual(MultiSiteUiHints.CategorySelector, MultiSiteCategoryEditorDescriptor.UiHint);
     }
 }

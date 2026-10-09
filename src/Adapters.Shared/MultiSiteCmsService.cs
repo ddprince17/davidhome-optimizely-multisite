@@ -46,7 +46,11 @@ public sealed class MultiSiteCmsService(IHttpContextAccessor contexts, IServiceS
 
     private T WithServices<T>(Func<IServiceProvider, T> action)
     {
-        if (contexts.HttpContext is { } context) return action(context.RequestServices);
+        if (contexts.HttpContext is { } context)
+        {
+            return action(context.RequestServices);
+        }
+
         using var scope = scopes.CreateScope();
         return action(scope.ServiceProvider);
     }
