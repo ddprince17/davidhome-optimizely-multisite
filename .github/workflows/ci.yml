@@ -1,0 +1,154 @@
+name: CI and release
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  SOLUTION: DavidHome.Optimizely.MultiSite.sln
+  TEST_PROJECT: tests/DavidHome.Optimizely.MultiSite.Tests/DavidHome.Optimizely.MultiSite.Tests.csproj
+  GitVersion_NoFetchEnabled: 'true'
+
+jobs:
+  build:
+    name: Build, test and pack
+    if: github.event_name != 'push' || !github.event.deleted
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      packages: ${{ steps.packages.outputs.artifact-id }}
+    steps:
+      - &history
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - &sdks
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - run: dotnet restore "$SOLUTION" --locked-mode
+      - run: dotnet build "$SOLUTION" -c Release --no-restore -p:RollForward=LatestPatch
+      - name: Test CMS12 and CMS13 on their respective runtimes
+        env:
+          DOTNET_ROLL_FORWARD: LatestPatch
+        run: |
+          status=0
+          for tfm in net8.0 net10.0; do
+            dotnet test "$TEST_PROJECT" -f "$tfm" -c Release --no-build --no-restore \
+              --logger "trx;LogFileName=$tfm.trx" --results-directory TestResults || status=1
+          done
+          exit "$status"
+      - name: Save unit and UI test results
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: unit-ui-${{ github.run_attempt }}
+          path: TestResults/*.trx
+          retention-days: 7
+          if-no-files-found: error
+      - run: dotnet pack "$SOLUTION" -c Release --no-build --no-restore -o out
+      - name: Read the GitVersion result used by MSBuild
+        id: version
+        run: |
+          cp src/DavidHome.Optimizely.MultiSite/obj/gitversion.json out/gitversion.json
+          version=$(jq -er --arg sha "$GITHUB_SHA" 'select(.Sha == $sha) | .MajorMinorPatch' out/gitversion.json)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Save packages
+        id: packages
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: packages-${{ github.run_attempt }}
+          path: |
+            out/*.nupkg
+            out/gitversion.json
+          retention-days: 7
+          if-no-files-found: error
+
+  alloy:
+    name: Alloy CMS${{ matrix.cms }}
+    if: github.event_name != 'push' || !github.event.deleted
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        cms: [12, 13]
+    steps:
+      - *history
+      - *sdks
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Run the live Alloy browser suite
+        shell: bash
+        env:
+          CMS: ${{ matrix.cms }}
+          ALLOY_INSTALL_BROWSER_DEPS: '1'
+        run: |
+          mkdir -p TestResults
+          bash tests/browser/run.sh "$CMS" 2>&1 | tee "TestResults/alloy-$CMS.log"
+      - name: Save Alloy test results
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: alloy-${{ matrix.cms }}-${{ github.run_attempt }}
+          path: TestResults/alloy-*.log
+          retention-days: 7
+          if-no-files-found: error
+
+  publish:
+    name: Publish NuGet packages
+    needs: [build, alloy]
+    if: >-
+      github.event_name == 'push' && github.ref_type == 'branch' && !github.event.deleted &&
+      github.repository == 'ddprince17/davidhome-optimizely-multisite'
+    runs-on: ubuntu-24.04
+    environment: production
+    steps:
+      - &tested-commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Check the default-branch release tag before publishing
+        if: github.ref_name == github.event.repository.default_branch
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        env:
+          RELEASE_TAG: ${{ needs.build.outputs.version }}
+        with:
+          script: |
+            await require('./.github/scripts/release.cjs')({ github, context, checkOnly: true })
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          artifact-ids: ${{ needs.build.outputs.packages }}
+          path: out
+      - name: Publish the tested packages
+        env:
+          NUGET_ORG_API_KEY: ${{ secrets.NUGET_ORG_API_KEY }}
+        run: python3 .github/scripts/publish.py
+
+  release:
+    name: Create GitHub release
+    needs: [build, publish]
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - *tested-commit
+      - uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        env:
+          RELEASE_TAG: ${{ needs.build.outputs.version }}
+        with:
+          script: |
+            await require('./.github/scripts/release.cjs')({ github, context })
