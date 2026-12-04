@@ -1,0 +1,13 @@
+<Project>
+  <PropertyGroup>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Alloy</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Site/**/*.cs" Link="%(RecursiveDir)%(Filename)%(Extension)" />
+    <Content Include="../Site/Views/**/*.cshtml" Link="Views/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Content Include="../Site/wwwroot/**/*" Link="wwwroot/%(RecursiveDir)%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+    <PackageReference Include="EPiServer.CMS" />
+    <PackageReference Include="EPiServer.Cms.UI.AspNetIdentity" />
+  </ItemGroup>
+</Project>

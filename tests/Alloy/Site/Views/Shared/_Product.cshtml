@@ -1,0 +1,10 @@
+@model ProductPage
+<h1 epi-property="@Model.Name">@Model.Name</h1>
+<p class="lead" epi-property="@Model.MetaDescription">@Model.MetaDescription</p>
+<div class="clearfix" epi-property="@Model.MainBody" />
+<ul>
+    @foreach (var point in Model.UniqueSellingPoints)
+    {
+        <li>@point</li>
+    }
+</ul>

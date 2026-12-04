@@ -1,0 +1,18 @@
+@model SitePageData
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>@Model.Name</title>
+    <link rel="stylesheet" href="/css/shared.css" />
+    <link rel="stylesheet" href="/css/theme.css" />
+    <required-client-resources area="Header" />
+</head>
+<body>
+    @Html.FullRefreshPropertiesMetaData()
+    <main data-site="@Context.Request.RouteValues["siteName"]" data-type="@Context.Request.RouteValues["pageTypeName"]">
+        @RenderBody()
+    </main>
+    <required-client-resources area="Footer" />
+</body>
+</html>
