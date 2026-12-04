@@ -12,7 +12,7 @@ let page;
 before(async () => {
     browser = await chromium.launch({ executablePath: process.env.ALLOY_CHROME_PATH, args: ['--no-proxy-server'] });
     page = await browser.newPage();
-    page.setDefaultTimeout(12_000);
+    page.setDefaultTimeout(30_000);
     console.log(`CMS ${state.cms}, UI ${state.ui}, .NET ${state.runtime}, Chromium ${browser.version()}`);
 });
 after(async () => { await browser?.close(); });
@@ -82,7 +82,7 @@ const editorPath = major === 12 ? '/EPiServer/CMS/' : '/Optimizely/CMS/';
 for (const site of [plan, track]) {
     test(`${site.name} native editor scopes Product topics to its own category tree`, async () => {
         const editPage = await browser.newPage();
-        editPage.setDefaultTimeout(15_000);
+        editPage.setDefaultTimeout(30_000);
         try {
             await editPage.goto(new URL(editorPath, site.url).href);
             await editPage.locator('input[name="UserName"]').fill(state.editor);

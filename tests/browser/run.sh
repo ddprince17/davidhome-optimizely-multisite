@@ -36,7 +36,11 @@ owned_container=
 database=
 host_pid=
 host_log=
-password() { echo "Aa1!$(openssl rand -hex 16)"; }
+password() {
+    local random
+    random=$(openssl rand -hex 16) || return 1
+    printf 'Aa1!%s\n' "$random"
+}
 
 sql() {
     # The administrator credential stays inside SQL Server. Feed SQL over stdin.
@@ -103,7 +107,11 @@ port=$(docker port "$container" 1433/tcp | sed -nE '1s/.*:([0-9]+)$/\1/p')
 if [[ -z $port ]]; then echo "SQL Server must publish port 1433/tcp." >&2; exit 1; fi
 for (( attempt=1; attempt<=60; attempt++ )); do
     if sql <<< 'SET NOCOUNT ON; SELECT @@VERSION;' >"$scratch/sql-version" 2>"$scratch/sql-error"; then break; fi
-    if [[ $attempt == 60 ]]; then cat "$scratch/sql-error" >&2; exit 1; fi
+    if [[ $attempt == 60 || $(docker inspect --format '{{.State.Running}}' "$container") != true ]]; then
+        cat "$scratch/sql-error" >&2
+        if [[ -n $owned_container ]]; then docker logs --tail 80 "$owned_container" >&2; fi
+        exit 1
+    fi
     sleep 1
 done
 cat "$scratch/sql-version"
@@ -114,8 +122,10 @@ for major in "${versions[@]}"; do
     site="$scratch/site$major"
     state="$scratch/state$major"
     mkdir "$state"
-    dotnet restore "$project" --locked-mode
-    dotnet publish "$project" -c Release --no-restore -o "$site" -m:1
+    build="$scratch/build$major"
+    dotnet restore "$project" --locked-mode --artifacts-path "$build"
+    # A test-site publish also works in a standalone checkout without a local release branch.
+    dotnet publish "$project" -c Release --no-restore --artifacts-path "$build" -o "$site" -m:1 -p:DisableGitVersionTask=true
 
     database="Alloy${major}_$(openssl rand -hex 12)"
     db_password=$(password)
