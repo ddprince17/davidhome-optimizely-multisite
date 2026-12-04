@@ -1,6 +1,7 @@
 """Publish the packages from this run, including retries of a partially published set."""
 
 import os
+import re
 import subprocess
 from pathlib import Path
 from urllib.error import HTTPError
@@ -35,6 +36,10 @@ def main():
     versions = {version for _, version in packages.values()}
     if packages.keys() != expected or len(versions) != 1:
         raise SystemExit("Expected all MultiSite packages at a single version.")
+    if os.environ.get("GITHUB_REF") == "refs/heads/release/3.0.0":
+        version, = versions
+        if not re.fullmatch(r"3\.0\.0-beta\.(0|[1-9][0-9]*)", version.split("+", 1)[0]):
+            raise SystemExit(f"Expected a 3.0.0-beta.N package set on release/3.0.0, got {version}.")
 
     for package_id, (path, version) in packages.items():
         result = subprocess.run(
