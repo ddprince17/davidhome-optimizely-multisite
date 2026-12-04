@@ -111,6 +111,9 @@ jobs:
       github.repository == 'ddprince17/davidhome-optimizely-multisite'
     runs-on: ubuntu-24.04
     environment: production
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - &tested-commit
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -126,15 +129,23 @@ jobs:
           script: |
             await require('./.github/scripts/release.cjs')({ github, context, checkOnly: true })
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        # Use the current .NET 10 SDK for NuGet's NUGET_API_KEY environment input.
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/nuget-sdk
         with:
           dotnet-version: 10.0.x
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           artifact-ids: ${{ needs.build.outputs.packages }}
           path: out
+      - name: Sign in to NuGet.org with GitHub OIDC
+        id: nuget
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        with:
+          user: ddprince
       - name: Publish the tested packages
         env:
-          NUGET_ORG_API_KEY: ${{ secrets.NUGET_ORG_API_KEY }}
+          NUGET_API_KEY: ${{ steps.nuget.outputs.NUGET_API_KEY }}
         run: python3 .github/scripts/publish.py
 
   release:

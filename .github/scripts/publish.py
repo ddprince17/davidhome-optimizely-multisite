@@ -16,9 +16,9 @@ def repository_commit(manifest):
 
 def main():
     sha = os.environ["GITHUB_SHA"]
-    key = os.environ.get("NUGET_ORG_API_KEY")
+    key = os.environ.get("NUGET_API_KEY")
     if not key:
-        raise SystemExit("Configure NUGET_ORG_API_KEY in the production environment.")
+        raise SystemExit("NuGet/login did not supply a temporary publishing key.")
 
     packages = {}
     for path in sorted(Path("out").glob("*.nupkg")):
@@ -37,10 +37,11 @@ def main():
         raise SystemExit("Expected all MultiSite packages at a single version.")
 
     for package_id, (path, version) in packages.items():
-        result = subprocess.run([
-            "dotnet", "nuget", "push", str(path), "--api-key", key,
-            "--source", "https://api.nuget.org/v3/index.json",
-        ])
+        result = subprocess.run(
+            ["dotnet", "nuget", "push", str(path), "--source", "https://api.nuget.org/v3/index.json"],
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace",
+        )
+        print(result.stdout.replace(key, "***"), end="", flush=True)
         if result.returncode == 0:
             continue
 

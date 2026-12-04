@@ -60,9 +60,10 @@ GitVersion.MsBuild reads `GitVersion.yml` and assigns the repository version to 
 
 ### GitHub Actions setup
 
-1. Enable Actions for `ddprince17/davidhome-optimizely-multisite`, allow at least seven days of artifact retention, and allow the GitHub-owned actions in [the workflow](../.github/workflows/ci.yml).
-2. Create the `production` environment and add its Actions secret `NUGET_ORG_API_KEY`. Scope the NuGet.org key to publish new packages and versions for the six `DavidHome.Optimizely.MultiSite*` package IDs. Allow trusted repository branches to deploy to this environment. Every branch push in this repository is a publication event, so limit branch write access to trusted publishers.
-3. Allow the release job's `GITHUB_TOKEN` to use `contents: write` and create version tags under the repository's tag rules. Other jobs use read-only contents permissions. Fork pull requests run through the ordinary `pull_request` event with the repository's fork approval policy.
+1. Enable Actions for `ddprince17/davidhome-optimizely-multisite`, allow at least seven days of artifact retention, and allow the pinned GitHub actions and `NuGet/login` in [the workflow](../.github/workflows/ci.yml).
+2. In the `ddprince` NuGet.org account, create a GitHub Trusted Publishing policy with repository owner `ddprince17`, repository `davidhome-optimizely-multisite`, workflow filename `ci.yml` and environment `production`. Allow new packages and new versions for `DavidHome.Optimizely.MultiSite*`. [NuGet Trusted Publishing setup](https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing)
+3. Allow trusted repository branches to deploy to the GitHub `production` environment. Every repository branch push is a publication event, so limit branch write access to trusted publishers. The publish job alone gets `id-token: write` and exchanges its GitHub identity for a temporary NuGet key immediately before pushing.
+4. Allow the release job's `GITHUB_TOKEN` to use `contents: write` and create version tags under the repository's tag rules. Other jobs use read-only contents permissions. Fork pull requests run through the ordinary `pull_request` event with the repository's fork approval policy.
 
 Branch pushes and pull requests build, run unit and UI tests on both runtimes, pack, and run both Alloy suites. Actions retains packages, GitVersion JSON, TRX files and browser results for seven days. A successful trusted branch push publishes its tested package artifact to NuGet.org. After publication on the repository's default branch, Actions creates `Release <MajorMinorPatch>` using the bare version tag, the tested commit and the full checked-in `CHANGELOG`. Tag pushes do not trigger CI.
 
