@@ -9,11 +9,12 @@ public static class WebHostingEnvironmentExtensions
     public static IWebHostEnvironment AddDavidHomeMultiSiteFileProvider(this IWebHostEnvironment webHostEnvironment, IMultiSiteCmsService cms)
     {
         var webRootFileProvider = webHostEnvironment.WebRootFileProvider;
+        var webRootPath = webHostEnvironment.WebRootPath;
 
-        if (webRootFileProvider is CompositeFileProvider compositeFileProvider)
+        if (webRootFileProvider is CompositeFileProvider compositeFileProvider && !string.IsNullOrEmpty(webRootPath))
         {
-            var physicalFileProvider = compositeFileProvider.FileProviders.FirstOrDefault(provider =>
-                provider is PhysicalFileProvider physicalFileProvider && physicalFileProvider.Root.Contains(webHostEnvironment.WebRootPath));
+            var physicalFileProvider = compositeFileProvider.FileProviders.OfType<PhysicalFileProvider>()
+                .FirstOrDefault(provider => Path.GetRelativePath(provider.Root, webRootPath) == ".");
 
             if (physicalFileProvider != null)
             {
