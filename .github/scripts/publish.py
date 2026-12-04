@@ -1,0 +1,65 @@
+"""Publish the packages from this run, including retries of a partially published set."""
+
+import os
+import subprocess
+from pathlib import Path
+from urllib.error import HTTPError
+from urllib.request import urlopen
+from xml.etree import ElementTree
+from zipfile import ZipFile
+
+
+def repository_commit(manifest):
+    repository = manifest.find("{*}metadata/{*}repository")
+    return repository.get("commit") if repository is not None else None
+
+
+def main():
+    sha = os.environ["GITHUB_SHA"]
+    key = os.environ.get("NUGET_ORG_API_KEY")
+    if not key:
+        raise SystemExit("Configure NUGET_ORG_API_KEY in the production environment.")
+
+    packages = {}
+    for path in sorted(Path("out").glob("*.nupkg")):
+        with ZipFile(path) as archive:
+            spec, = (name for name in archive.namelist() if name.endswith(".nuspec"))
+            manifest = ElementTree.fromstring(archive.read(spec))
+        package_id = manifest.findtext("{*}metadata/{*}id")
+        version = manifest.findtext("{*}metadata/{*}version")
+        if repository_commit(manifest) != sha or package_id in packages:
+            raise SystemExit(f"Unexpected commit or duplicate package ID in {path}")
+        packages[package_id] = (path, version)
+
+    expected = {project.stem for project in Path("src").glob("DavidHome.Optimizely.MultiSite*/*.csproj")}
+    versions = {version for _, version in packages.values()}
+    if packages.keys() != expected or len(versions) != 1:
+        raise SystemExit("Expected all MultiSite packages at a single version.")
+
+    for package_id, (path, version) in packages.items():
+        result = subprocess.run([
+            "dotnet", "nuget", "push", str(path), "--api-key", key,
+            "--source", "https://api.nuget.org/v3/index.json",
+        ])
+        if result.returncode == 0:
+            continue
+
+        # NuGet package identities omit SemVer build metadata. A retry may encounter an
+        # immutable version uploaded by a previous attempt. Verify its origin before skipping it.
+        name = package_id.lower()
+        normalized = version.split("+", 1)[0].lower()
+        url = f"https://api.nuget.org/v3-flatcontainer/{name}/{normalized}/{name}.nuspec"
+        try:
+            with urlopen(url, timeout=30) as response:
+                existing = ElementTree.parse(response).getroot()
+        except HTTPError as error:
+            if error.code == 404:
+                raise SystemExit(f"Push failed and NuGet.org has no indexed copy of {package_id} {version}.") from None
+            raise
+        if repository_commit(existing) != sha:
+            raise SystemExit(f"{package_id} {version} on NuGet.org belongs to another commit.")
+        print(f"Already published {package_id} {version} from {sha}.")
+
+
+if __name__ == "__main__":
+    main()
