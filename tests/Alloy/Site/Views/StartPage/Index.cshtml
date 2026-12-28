@@ -1,0 +1,9 @@
+@model StartPage
+<h1 epi-property="@Model.Name">@Model.Name</h1>
+<p epi-property="@Model.MetaDescription">@Model.MetaDescription</p>
+<nav aria-label="Products">
+    @foreach (var product in Model.ProductPageLinks)
+    {
+        <a href="@product.GetMappedHref()">@product.Text</a>
+    }
+</nav>

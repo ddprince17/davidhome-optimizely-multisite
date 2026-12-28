@@ -1,6 +1,3 @@
-﻿using EPiServer.Applications;
-using EPiServer.ServiceLocation;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Primitives;
 
@@ -13,10 +10,12 @@ namespace DavidHome.Optimizely.MultiSite;
 public class MultiSiteAssetsFileProvider : IFileProvider
 {
     private readonly IFileProvider _fileProvider;
+    private readonly IMultiSiteCmsService _cms;
 
-    public MultiSiteAssetsFileProvider(IFileProvider fileProvider)
+    public MultiSiteAssetsFileProvider(IFileProvider fileProvider, IMultiSiteCmsService cms)
     {
         _fileProvider = fileProvider;
+        _cms = cms;
     }
 
     public IDirectoryContents GetDirectoryContents(string subpath)
@@ -42,9 +41,8 @@ public class MultiSiteAssetsFileProvider : IFileProvider
 
     private string? GetSitePath(string subPath)
     {
-        var applicationResolver = ServiceLocator.Current.GetRequiredService<IApplicationResolver>();
-        var siteName = applicationResolver.GetByContext()?.Name;
+        var siteName = _cms.GetCurrentSiteName();
 
-        return !string.IsNullOrEmpty(siteName) ? $"/{siteName.ToLowerInvariant()}{subPath}" : null;
+        return !string.IsNullOrEmpty(siteName) ? $"/{siteName.ToLowerInvariant()}/{subPath.TrimStart('/')}" : null;
     }
 }

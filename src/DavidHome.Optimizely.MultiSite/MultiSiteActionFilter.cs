@@ -1,40 +1,39 @@
-﻿using System.Collections.Concurrent;
-using System.Diagnostics.CodeAnalysis;
-using EPiServer.DataAbstraction.RuntimeModel.Internal;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Filters;
 
 namespace DavidHome.Optimizely.MultiSite;
 
-/// <summary>
-/// Will register view locations for the current site if the site name is present in the route values.
-/// </summary>
-public class MultiSiteActionFilter : IAsyncActionFilter
+/// <summary>Registers templates once for each site's view locations.</summary>
+public sealed class MultiSiteViewRegistration
 {
-    private static readonly ConcurrentDictionary<string, bool> SiteRegistrations = new(StringComparer.OrdinalIgnoreCase);
+    private readonly object _gate = new();
+    private readonly HashSet<string> _sites = new(StringComparer.OrdinalIgnoreCase);
 
-    private readonly IViewRegistrator _viewRegistrator;
-
-    public MultiSiteActionFilter(IViewRegistrator viewRegistrator)
+    public void Register(HttpContext context, IMultiSiteCmsService cms)
     {
-        _viewRegistrator = viewRegistrator;
-    }
-
-    [SuppressMessage("ReSharper", "InvertIf")]
-    public Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
-    {
-        // If this condition is met, this piece of code will ask Optimizely to register new templates which are specific to the running site. 
-        // The OOB behavior doesn't take into account custom view location expanders with custom values, which affects the view resolution at runtime.
-        if (context.HttpContext.Request.RouteValues.TryGetValue(MultiSiteMatcher.SiteNameRouteKey, out var name) && name is string siteName)
+        if (context.Request.RouteValues[MultiSiteMatcher.SiteNameRouteKey] is not string site || string.IsNullOrEmpty(site))
         {
-            SiteRegistrations.TryGetValue(siteName, out var isRegistered);
-
-            if (!isRegistered)
-            {
-                _viewRegistrator.RegisterViews(context.HttpContext);
-                SiteRegistrations[siteName] = true;
-            }
+            return;
         }
 
+        lock (_gate)
+        {
+            if (_sites.Contains(site))
+            {
+                return;
+            }
+
+            cms.RegisterViews(context);
+            _sites.Add(site);
+        }
+    }
+}
+
+public class MultiSiteActionFilter(IMultiSiteCmsService cms, MultiSiteViewRegistration registrations) : IAsyncActionFilter
+{
+    public Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
+    {
+        registrations.Register(context.HttpContext, cms);
         return next();
     }
 }

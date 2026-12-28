@@ -1,61 +1,29 @@
-﻿using EPiServer;
-using EPiServer.Applications;
-using EPiServer.Core;
-using EPiServer.Web.Routing.Matching;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Routing.Matching;
 
 namespace DavidHome.Optimizely.MultiSite;
 
-/// <summary>
-/// ASP.NET Core routing policy that sets the site name and page type name route values.
-/// </summary>
-public class MultiSiteMatcher : MatcherPolicy, IEndpointSelectorPolicy
+public class MultiSiteMatcher(IMultiSiteCmsService cms) : MatcherPolicy, IEndpointSelectorPolicy
 {
     public const string SiteNameRouteKey = "siteName";
     public const string PageTypeNameRouteKey = "pageTypeName";
-
-    // The order is set to run just after the ContentMatcherPolicy.
     public override int Order => 2147483548;
-
-    public bool AppliesToEndpoints(IReadOnlyList<Endpoint> endpoints)
-    {
-        return ContainsDynamicEndpoints(endpoints);
-    }
+    public bool AppliesToEndpoints(IReadOnlyList<Endpoint> endpoints) => ContainsDynamicEndpoints(endpoints);
 
     public Task ApplyAsync(HttpContext httpContext, CandidateSet candidates)
     {
-        var contentRouteFeature = httpContext.Features.Get<IContentRouteFeature>();
-        var matchedApplication = contentRouteFeature?.RoutedContentData?.MatchedApplication;
-        var routedContent = contentRouteFeature?.RoutedContentData?.Content;
+        var data = cms.GetRouteData(httpContext);
+        if (!string.IsNullOrEmpty(data.SiteName))
+        {
+            httpContext.Request.RouteValues[SiteNameRouteKey] = data.SiteName;
+        }
 
-        SetSiteNameRouteValue(httpContext, matchedApplication);
-        SetTypeNameRouteValue(httpContext, routedContent);
+        if (!string.IsNullOrEmpty(data.ContentTypeName))
+        {
+            httpContext.Request.RouteValues[PageTypeNameRouteKey] = data.ContentTypeName;
+        }
 
         return Task.CompletedTask;
-    }
-
-    private static void SetSiteNameRouteValue(HttpContext httpContext, Application? application)
-    {
-        if (application != null)
-        {
-            httpContext.Request.RouteValues[SiteNameRouteKey] = application.Name;
-        }
-    }
-
-    private static void SetTypeNameRouteValue(HttpContext httpContext, IContent? routedContent)
-    {
-        if (routedContent == null)
-        {
-            return;
-        }
-
-        var pageTypeName = routedContent.GetOriginalType().Name;
-
-        if (!string.IsNullOrEmpty(pageTypeName))
-        {
-            httpContext.Request.RouteValues[PageTypeNameRouteKey] = pageTypeName;
-        }
     }
 }
