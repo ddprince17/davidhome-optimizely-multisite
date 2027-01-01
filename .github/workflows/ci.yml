@@ -48,7 +48,7 @@ jobs:
           exit "$status"
       - name: Save unit and UI test results
         if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: unit-ui-${{ github.run_attempt }}
           path: TestResults/*.trx
@@ -63,7 +63,7 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Save packages
         id: packages
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: packages-${{ github.run_attempt }}
           path: |
@@ -97,7 +97,7 @@ jobs:
           bash tests/browser/run.sh "$CMS" 2>&1 | tee "TestResults/alloy-$CMS.log"
       - name: Save Alloy test results
         if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: alloy-${{ matrix.cms }}-${{ github.run_attempt }}
           path: TestResults/alloy-*.log
